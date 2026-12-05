@@ -1,0 +1,7 @@
+package com.local.portal;
+import android.content.Context; import android.security.keystore.*; import android.util.Base64; import java.security.KeyStore; import javax.crypto.*; import javax.crypto.spec.GCMParameterSpec; import java.nio.charset.StandardCharsets;
+final class Vault {
+ static SecretKey key() throws Exception { KeyStore ks=KeyStore.getInstance("AndroidKeyStore"); ks.load(null); if(ks.containsAlias("portal")) return (SecretKey)ks.getKey("portal",null); KeyGenerator g=KeyGenerator.getInstance("AES","AndroidKeyStore"); g.init(new KeyGenParameterSpec.Builder("portal",KeyProperties.PURPOSE_ENCRYPT|KeyProperties.PURPOSE_DECRYPT).setBlockModes("GCM").setEncryptionPaddings("NoPadding").build()); return g.generateKey(); }
+ static void put(Context ctx,String name,String value) throws Exception { Cipher c=Cipher.getInstance("AES/GCM/NoPadding"); c.init(Cipher.ENCRYPT_MODE,key()); String s=Base64.encodeToString(c.getIV(),2)+":"+Base64.encodeToString(c.doFinal(value.getBytes(StandardCharsets.UTF_8)),2); ctx.getSharedPreferences("vault",0).edit().putString(name,s).apply(); }
+ static String get(Context ctx,String name) { try { String[] s=ctx.getSharedPreferences("vault",0).getString(name,"").split(":"); Cipher c=Cipher.getInstance("AES/GCM/NoPadding"); c.init(Cipher.DECRYPT_MODE,key(),new GCMParameterSpec(128,Base64.decode(s[0],2))); return new String(c.doFinal(Base64.decode(s[1],2)),StandardCharsets.UTF_8); } catch(Exception e){return "";} }
+}
